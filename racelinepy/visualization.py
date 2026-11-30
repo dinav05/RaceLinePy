@@ -11,6 +11,7 @@ from matplotlib.widgets import CheckButtons
 
 from racelinepy.track import Track
 from racelinepy.racing_line import RacingLine, RacingLineParametrization
+from racelinepy import geometry
 
 
 # RaceLinePy visualization color scheme.
@@ -367,19 +368,26 @@ def plot_track(
     fig._raceline_widgets = [checkbox]
 
 
-def plot_curvature(track: Track) -> None:
-    """Visualize the signed curvature along the track centerline.
+def plot_curvature(track: Track, racing_line: RacingLine | None = None) -> None:
+    """Visualize the signed curvature along the track.
+
+    If a racing line is provided, the function compares the signed
+    curvature of the reference centerline with the signed curvature
+    of the racing line. Both profiles are plotted against the arc
+    length of the reference track to enable direct spatial comparison.
 
     Args:
-        track: Racetrack instance containing the track geometry.
+        track: Racetrack instance containing the reference geometry.
+        racing_line: Optional racing line to compare against the
+            reference centerline.
     """
 
-    # Compute arc length and signed curvature.
+    # Use the reference track arc length as the common x-axis.
     arc_length = track.compute_arc_length()
-    curvature = track.compute_curvature()
-
-    # Convert arc length to kilometers.
     arc_length_km = arc_length / 1000.0
+
+    # Curvature of the reference centerline.
+    centerline_curvature = track.compute_curvature()
 
     fig, ax = plt.subplots(figsize=(10, 5))
 
@@ -390,24 +398,39 @@ def plot_curvature(track: Track) -> None:
         ylabel="Curvature [1/m]"
     )
 
-    # Plot the signed curvature profile.
+    # Plot the reference centerline curvature.
     ax.plot(
         arc_length_km,
-        curvature,
-        color=ACCENT,
-        linewidth=1.6,
-        label="Signed curvature",
-        zorder=3
-    )
-
-    # Add the zero-curvature reference line.
-    ax.axhline(
-        y=0.0,
+        centerline_curvature,
         color=CENTERLINE,
         linestyle="--",
+        linewidth=1.3,
+        label="Centerline curvature",
+        zorder=2
+    )
+
+    # Plot the racing line curvature if provided.
+    if racing_line is not None:
+        racing_line_points = racing_line.to_cartesian()
+        racing_line_curvature = geometry.compute_curvature(racing_line_points)
+
+        ax.plot(
+            arc_length_km,
+            racing_line_curvature,
+            color="#38BDF8",
+            linewidth=1.8,
+            label="Racing line curvature",
+            zorder=3
+        )
+
+    # Zero-curvature reference line.
+    ax.axhline(
+        y=0.0,
+        color="#475569",
+        linestyle=":",
         linewidth=0.9,
         label="Zero curvature",
-        zorder=2
+        zorder=1
     )
 
     ax.margins(x=0.01)

@@ -12,10 +12,12 @@ The project is being developed incrementally, with an emphasis
 on numerical accuracy, mathematical validation and a modular
 Python architecture.
 
-> **Development status:** Early development.
-> Track geometry, curvature analysis and periodic Frenet-based
-> racing line parametrization are implemented and validated.
-> Minimum curvature optimization is the next development milestone.
+> **Development status:** Active development.
+> Track geometry, curvature analysis, periodic Frenet-based
+> racing line parametrization and constrained minimum curvature
+> optimization are implemented.
+> Initial optimization on Spa-Francorchamps has been successful.
+> Optimization validation and benchmarking is the next milestone.
 
 ## Features
 
@@ -45,6 +47,17 @@ Python architecture.
 - Validate discrete lateral track constraints with configurable safety margins
 - Validate transformations and interpolation against analytical reference geometry
 
+### Minimum Curvature Optimization
+
+- Minimize integrated squared curvature along the racing line
+- Evaluate curvature costs using periodic trapezoidal integration
+- Solve constrained nonlinear optimization problems using SciPy SLSQP
+- Enforce lateral track boundary constraints at all sampling points
+- Support configurable safety margins and numerical feasibility tolerances
+- Initialize optimization from the reference centerline
+- Provide convergence diagnostics and objective value comparisons
+- Reuse generalized geometry functions for arbitrary closed planar curves
+
 ### Visualization
 
 - Interactive track viewer
@@ -55,6 +68,7 @@ Python architecture.
 - Toggleable control point visualization
 - Independent visibility controls for trajectory overlays
 - Consistent dark-mode visualization theme
+- Comparative curvature profiles of centerline and optimized racing line
 
 ### Racing Line and Interpolation Validation
 
@@ -84,6 +98,53 @@ The validation suite covers:
 - Safety margin validation
 - Local constraint violation detection
 
+## Minimum Curvature Optimization Results
+
+### Spa-Francorchamps
+
+The first successful optimization was performed on
+Spa-Francorchamps using 100 independent control point offsets
+and periodic cubic spline interpolation.
+
+The objective minimizes the integrated squared curvature
+along the resulting racing line:
+
+$$
+J(\mathbf{u}) =
+\int_0^{L(\mathbf{u})} \kappa(s;\mathbf{u})^2\,ds
+$$
+
+The optimization is subject to lateral track boundary
+constraints at all discrete reference track points.
+
+| Metric | Result |
+|---|---:|
+| Reference track points | 1401 |
+| Control points | 100 |
+| Inequality constraints | 2802 |
+| Safety margin | 0.5 m |
+| Optimization method | SLSQP |
+| Initial curvature cost | 0.63365939 1/m |
+| Optimized curvature cost | 0.52061126 1/m |
+| **Curvature cost reduction** | **17.84%** |
+| Solver iterations | 161 |
+| Objective evaluations | 16261 |
+| Maximum constraint violation | 6.99e-09 m |
+| Solver convergence | Successful |
+| Numerical feasibility | Within 1 µm tolerance |
+
+The result demonstrates successful constrained geometric
+optimization of a real-world racetrack.
+
+The current objective considers geometric curvature only.
+Vehicle dynamics, acceleration and braking constraints,
+velocity profiles and lap time optimization will be introduced
+in subsequent development phases.
+
+The solution is not guaranteed to be globally optimal.
+Continuous track boundary feasibility between sampling points
+has not yet been established.
+
 ## Project Structure
 
 ```text
@@ -92,13 +153,16 @@ RaceLinePy/
 │   └── tracks/
 ├── racelinepy/
 │   ├── __init__.py
+│   ├── geometry.py
 │   ├── track.py
 │   ├── racing_line.py
+│   ├── optimization.py
 │   └── visualization.py
 ├── tests/
 │   ├── __init__.py
 │   ├── test_geometry.py
-│   └── test_racing_line.py
+│   ├── test_racing_line.py
+│   └── test_optimization.py
 ├── .gitignore
 ├── LICENSE
 ├── main.py
@@ -220,14 +284,63 @@ points is not guaranteed.
 
 The trajectory is not yet optimized for curvature or lap time.
 
+
+### Minimum Curvature Optimization
+
+Compute a minimum curvature racing line subject to lateral
+track boundary constraints.
+
+```python
+from racelinepy.track import Track
+from racelinepy.racing_line import RacingLineParametrization
+from racelinepy.optimization import optimize_minimum_curvature
+from racelinepy.visualization import plot_track, plot_curvature
+
+import matplotlib.pyplot as plt
+
+track = Track.from_csv("data/tracks/Spa.csv")
+
+parametrization = RacingLineParametrization(track, 100)
+
+result = optimize_minimum_curvature(
+    parametrization,
+    margin=0.5,
+    max_iterations=500,
+    tolerance=1e-6
+)
+
+if not result.success:
+    raise RuntimeError(result.message)
+
+control_offsets = result.x
+racing_line = parametrization.create_racing_line(control_offsets)
+
+print(f"Curvature cost: {result.fun:.8f} 1/m")
+print(f"Iterations: {result.nit}")
+print(racing_line.is_feasible(margin=0.5, tolerance=1e-6))
+
+plot_track(track, racing_line, parametrization, control_offsets)
+plot_curvature(track, racing_line)
+
+plt.show()
+```
+
+
+
 ## Testing
 
-Run the geometry and racing line validation tests:
+Run the geometry, racing line and optimization validation tests:
 
 ```bash
 python -m tests.test_geometry
 python -m tests.test_racing_line
+python -m tests.test_optimization
 ```
+
+The validation suite includes analytical geometry validation,
+numerical convergence analysis, periodic interpolation tests,
+curvature objective validation and track boundary constraint tests.
+
 
 ## Roadmap
 
@@ -242,8 +355,19 @@ python -m tests.test_racing_line
   - [x] Periodic interpolation
   - [x] Track constraint validation
   - [x] Racing line visualization
-- [ ] M5 — Minimum Curvature Optimization
+- [x] M5 — Minimum Curvature Optimization
+  - [x] Generalized geometry functions
+  - [x] Minimum curvature objective function
+  - [x] Track boundary inequality constraints
+  - [x] SciPy SLSQP optimizer
+  - [x] First optimized racing line
+  - [x] Comparative curvature visualization
 - [ ] M6 — Optimization Validation and Benchmarking
+  - [ ] Analytical optimizer validation
+  - [ ] Control point resolution study
+  - [ ] Multi-track benchmarking
+  - [ ] Computational performance analysis
+  - [ ] Numerical robustness and limitations
 
 ### Phase 2 — Vehicle Dynamics & Lap Time
 

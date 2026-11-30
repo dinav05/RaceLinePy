@@ -42,31 +42,43 @@ class RacingLine:
 
         return cartesian_coordinates
 
-    def is_feasible(self, margin: float = 0.0) -> bool:
-        """Check whether the racing line satisfies the lateral track limits.
+    def is_feasible(
+            self,
+            margin: float = 0.0,
+            tolerance: float = 0.0
+        ) -> bool:
+            """Check whether the racing line satisfies the track boundaries.
 
-        Evaluates all discrete lateral offsets against the left and right
-        track boundaries, accounting for an optional safety margin.
+            Evaluates the lateral offsets at all discrete sampling points,
+            accounting for the safety margin and numerical tolerance.
 
-        Args:
-            margin: Minimum lateral clearance from the track boundaries
-                in meters. Defaults to 0.0.
+            Args:
+                margin: Minimum lateral clearance from each track
+                    boundary in meters.
+                tolerance: Maximum accepted numerical constraint
+                    violation in meters. Defaults to zero.
 
-        Returns:
-            bool: True if all discrete racing line points satisfy the
-                lateral constraints, False otherwise.
+            Returns:
+                bool: True if all discrete boundary constraints
+                    are satisfied within the specified tolerance.
 
-        Raises:
-            ValueError: If the safety margin is negative.
-        """
+            Raises:
+                ValueError: If margin or tolerance is negative.
+            """
 
-        if margin < 0:
-            raise ValueError("Margin must be non-negative.")
-        
-        return (
-                np.all(self.offsets <= self.track.width_left - margin) and 
-                np.all(self.offsets >= -self.track.width_right + margin)
-                )
+            if margin < 0:
+                raise ValueError("Safety margin must be non-negative.")
+
+            if tolerance < 0:
+                raise ValueError("Tolerance must be non-negative.")
+
+            upper_bound = self.track.width_left - margin + tolerance
+            lower_bound = -self.track.width_right + margin - tolerance
+
+            return bool(
+                np.all(self.offsets <= upper_bound)
+                and np.all(self.offsets >= lower_bound)
+            )
 
 class RacingLineParametrization:
     """Parametrize racing lines using a reduced set of control points.
